@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FLIP PACE 2026 | AI 跑步配速與補給策略教練</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      /* 指定主視覺色彩 */
+      --navy: #0B2863;
+      --royal: #1557B0;
+      --midblue: #1A438A;
+      --green: #189E4A;
+      --pink: #E86B8A;
+      --purple: #5B3782;
+      --ice: #B8C9E6;
+
+      /* 指定版面與文字色彩 */
+      --bg-page: #E6EBF2;
+      --brand: #143B85;
+      --charcoal: #2B2E34;
+      --white: #FFFFFF;
+    }
+
+    body {
+      background-color: var(--bg-page);
+      color: var(--charcoal);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* 左側直排浮水印 */
+    .watermark-vertical {
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      color: rgba(255, 255, 255, 0.65);
+      user-select: none;
+      pointer-events: none;
+    }
+
+    /* 背景低調 Oxymoron 與台北街道網格印花 */
+    .bg-motive-layer {
+      background-color: var(--navy);
+      background-image:
+        linear-gradient(to right, rgba(26, 67, 138, 0.55) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(26, 67, 138, 0.55) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    .choice-btn {
+      background: var(--white);
+      border: 2.5px solid #B8C9E6;
+      color: var(--brand);
+      transition: all 0.18s ease;
+    }
+    .choice-btn:hover {
+      border-color: var(--royal);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(11, 40, 99, 0.12);
+    }
+    .choice-btn.active {
+      background: var(--navy);
+      border-color: var(--green);
+      color: var(--ice);
+      box-shadow: 0 12px 28px rgba(11, 40, 99, 0.25);
+    }
+    .choice-btn.active .sub-text {
+      color: #B8C9E6;
+    }
+
+    .step-panel {
+      display: none;
+      animation: fadeSlide 0.25s ease;
+    }
+    .step-panel.active {
+      display: block;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media print {
+      body { background: #FFFFFF !important; }
+      .no-print { display: none !important; }
+      .print-card {
+        border: 1.5px solid #143B85 !important;
+        box-shadow: none !important;
+        background: #FFFFFF !important;
+        color: #2B2E34 !important;
+      }
+      .print-break { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="min-h-screen relative">
+  <!-- 左側直排浮水印 -->
+  <div class="watermark-vertical fixed left-1 md:left-3 top-6 text-5xl md:text-7xl font-black tracking-widest z-0 no-print">
+    Small Steps, Big Changes
+  </div>
+
+  <!-- 背景低調 Oxymoron 印花層（小豬、舊 Nokia、蝸牛） -->
+  <div class="fixed inset-0 pointer-events-none z-0 overflow-hidden opacity-[0.11] no-print">
+    <svg class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <pattern id="oxymoronBg" width="320" height="240" patternUnits="userSpaceOnUse">
+          <!-- 街道網格 -->
+          <path d="M0 80 H320 M0 160 H320 M100 0 V240 M220 0 V240" stroke="#1A438A" stroke-width="1.5" fill="none"/>
+          <!-- 小豬剪影 -->
+          <g transform="translate(24,26) scale(0.75)">
+            <ellipse cx="66" cy="50" rx="28" ry="20" fill="none" stroke="#E86B8A" stroke-width="3"/>
+            <circle cx="88" cy="46" r="13" fill="none" stroke="#E86B8A" stroke-width="3"/>
+            <path d="M52 68 L46 80 M62 70 L60 81 M76 68 L82 80 M84 66 L92 78" stroke="#E86B8A" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M12 52 H32" stroke="#189E4A" stroke-width="3" stroke-linecap="round"/>
+          </g>
+          <!-- 舊 Nokia 3310 -->
+          <g transform="translate(175,30) rotate(12) scale(0.7)">
+            <rect x="40" y="10" width="42" height="68" rx="10" fill="none" stroke="#1557B0" stroke-width="3.5"/>
+            <rect x="48" y="20" width="26" height="20" rx="3" fill="none" stroke="#189E4A" stroke-width="2.5"/>
+            <circle cx="53" cy="52" r="2.2" fill="#5B3782"/><circle cx="61" cy="52" r="2.2" fill="#5B3782"/><circle cx="69" cy="52" r="2.2" fill="#5B3782"/>
+            <circle cx="53" cy="61" r="2.2" fill="#5B3782"/><circle cx="61" cy="61" r="2.2" fill="#5B3782"/><circle cx="69" cy="61" r="2.2" fill="#5B3782"/>
+            <path d="M44 80 L38 88 M78 80 L85 88" stroke="#189E4A" stroke-width="3" stroke-linecap="round"/>
+          </g>
+          <!-- 蝸牛 -->
+          <g transform="translate(110,140) scale(0.8)">
+            <path d="M26 68 Q62 72 98 66 Q104 56 88 52 L44 54 Z" fill="none" stroke="#189E4A" stroke-width="3"/>
+            <circle cx="58" cy="46" r="18" fill="none" stroke="#1557B0" stroke-width="3"/>
+            <circle cx="58" cy="46" r="8" fill="none" stroke="#5B3782" stroke-width="2.5"/>
+            <path d="M90 52 L96 36 M94 52 L104 40" stroke="#E86B8A" stroke-width="2.5" stroke-linecap="round"/>
+          </g>
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#oxymoronBg)" />
+    </svg>
+  </div>
+
+  <!-- Header -->
+  <header class="relative z-10 max-w-4xl mx-auto px-4 pt-6 pb-3 flex flex-wrap items-center justify-between gap-3 no-print">
+    <div class="flex items-center gap-3">
+      <div class="w-11 h-11 rounded-2xl flex items-center justify-center font-black text-sm tracking-tight" style="background: #0B2863; color: #B8C9E6; border: 2px solid #189E4A;">
+        2026
+      </div>
+      <div>
+        <h1 class="text-xl md:text-2xl font-black tracking-tight" style="color: #143B85;">FLIP PACE</h1>
+        <p class="text-xs font-medium" style="color: #2B2E34;" data-i18n="tagline">AI 跑步配速與補給策略教練</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="langToggle" class="px-4 py-2 rounded-xl text-xs font-bold border-2 transition" style="border-color: #143B85; color: #143B85; background: #FFFFFF;">
+        EN / 中文
+      </button>
+    </div>
+  </header>
+
+  <!-- Step Progress Bar -->
+  <div class="relative z-10 max-w-4xl mx-auto px-4 pb-4 no-print">
+    <div class="flex items-center justify-between text-xs font-bold mb-2" style="color: #143B85;">
+      <span id="stepCounter">STEP 1 / 5</span>
+      <span id="stepNameLabel" data-i18n="step1Title">選擇比賽距離</span>
+    </div>
+    <div class="w-full h-2.5 rounded-full overflow-hidden" style="background: #B8C9E6;">
+      <div id="progressBar" class="h-full rounded-full transition-all duration-300" style="width: 20%; background: #189E4A;"></div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="relative z-10 max-w-4xl mx-auto px-4 pb-16">
+    <!-- STEP 1: Distance -->
+    <section id="step1" class="step-panel active">
+      <div class="bg-white rounded-3xl p-6 md:p-10 shadow-xl border border-[#B8C9E6]">
+        <div class="mb-6">
+          <span class="inline-block text-xs font-extrabold px-3 py-1 rounded-full mb-2" style="background: #5B3782; color: #FFFFFF;">STEP 1</span>
+          <h2 class="text-2xl md:text-3xl font-black" style="color: #143B85;" data-i18n="step1Heading">這場比賽你要跑多遠？</h2>
+          <p class="text-sm mt-1" style="color: #2B2E34;" data-i18n="step1Sub">選好距離後，會自動跳到目標完賽時間頁面。</p>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-5">
+          <button type="button" data-dist="half" class="dist-btn choice-btn rounded-3xl p-8 text-left flex flex-col justify-between min-h-[170px]">
+            <span class="text-xs font-extrabold tracking-widest px-3 py-1 rounded-full self-start" style="background: #189E4A; color: #FFFFFF;">HALF</span>
+            <div>
+              <div class="text-3xl font-black mt-4" data-i18n="halfName">半程馬拉松</div>
+              <div class="sub-text text-base font-mono mt-1 opacity-80">21.0975 km</div>
+            </div>
+          </button>
+
+          <button type="button" data-dist="full" class="dist-btn choice-btn rounded-3xl p-8 text-left flex flex-col justify-between min-h-[170px]">
+            <span class="text-xs font-extrabold tracking-widest px-3 py-1 rounded-full self-start" style="background: #E86B8A; color: #FFFFFF;">FULL</span>
+            <div>
+              <div class="text-3xl font-black mt-4" data-i18n="fullName">全程馬拉松</div>
+              <div class="sub-text text-base font-mono mt-1 opacity-80">42.195 km</div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2: Target Time -->
+    <section id="step2" class="step-panel">
+      <div class="bg-white rounded-3xl p-6 md:p-10 shadow-xl border border-[#B8C9E6]">
+        <div class="mb-6">
+          <span class="inline-block text-xs font-extrabold px-3 py-1 rounded-full mb-2" style="background: #1557B0; color: #FFFFFF;">STEP 2</span>
+          <h2 class="text-2xl md:text-3xl font-black" style="color: #143B85;" data-i18n="step2Heading">選擇目標完賽時間（小時）</h2>
+          <p class="text-sm mt-1" style="color: #2B2E34;" id="step2DistHint">已選：半程馬拉松 (21.0975 km)</p>
+        </div>
+
+        <div id="timeButtonsGrid" class="grid grid-cols-2 gap-4 md:gap-5"></div>
+
+        <div class="mt-8 flex items-center justify-between">
+          <button type="button" class="prev-btn px-6 py-3.5 rounded-2xl text-base font-bold border-2" style="border-color: #143B85; color: #143B85;" data-i18n="backBtn">← 上一步</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3: Fueling & Strategy -->
+    <section id="step3" class="step-panel">
+      <div class="bg-white rounded-3xl p-6 md:p-10 shadow-xl border border-[#B8C9E6]">
+        <div class="mb-6">
+          <span class="inline-block text-xs font-extrabold px-3 py-1 rounded-full mb-2" style="background: #189E4A; color: #FFFFFF;">STEP 3</span>
+          <h2 class="text-2xl md:text-3xl font-black" style="color: #143B85;" data-i18n="step3Heading">選擇補給間隔與配速策略</h2>
+          <p class="text-sm mt-1" style="color: #2B2E34;" data-i18n="step3Sub">決定這場比賽你想多久補一次能量膠與水分。</p>
+        </div>
+
+        <div class="grid sm:grid-cols-3 gap-4 mb-6">
+          <button type="button" data-fuel="low" class="fuel-btn choice-btn rounded-2xl p-6 text-center min-h-[120px] flex flex-col items-center justify-center">
+            <div class="text-2xl font-black" data-i18n="fuelLowTitle">少</div>
+            <div class="sub-text text-xs font-mono mt-1 opacity-80" data-i18n="fuelLowSub">每 7 km / ~45 分</div>
+          </button>
+          <button type="button" data-fuel="medium" class="fuel-btn choice-btn active rounded-2xl p-6 text-center min-h-[120px] flex flex-col items-center justify-center">
+            <div class="text-2xl font-black" data-i18n="fuelMedTitle">中</div>
+            <div class="sub-text text-xs font-mono mt-1 opacity-80" data-i18n="fuelMedSub">每 5 km / ~35 分</div>
+          </button>
+          <button type="button" data-fuel="high" class="fuel-btn choice-btn rounded-2xl p-6 text-center min-h-[120px] flex flex-col items-center justify-center">
+            <div class="text-2xl font-black" data-i18n="fuelHighTitle">多</div>
+            <div class="sub-text text-xs font-mono mt-1 opacity-80" data-i18n="fuelHighSub">每 3.5 km / ~25 分</div>
+          </button>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-4 mb-8">
+          <button type="button" data-strat="negative" class="strat-btn choice-btn active rounded-2xl p-5 text-left">
+            <div class="text-lg font-black" data-i18n="stratNegTitle">穩健負分割</div>
+            <div class="sub-text text-xs mt-1 opacity-80" data-i18n="stratNegSub">前半保守不爆掉，後半穩定推進</div>
+          </button>
+          <button type="button" data-strat="even" class="strat-btn choice-btn rounded-2xl p-5 text-left">
+            <div class="text-lg font-black" data-i18n="stratEvenTitle">等速巡航</div>
+            <div class="sub-text text-xs mt-1 opacity-80" data-i18n="stratEvenSub">每公里維持固定均速</div>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between gap-3">
+          <button type="button" class="prev-btn px-6 py-3.5 rounded-2xl text-base font-bold border-2" style="border-color: #143B85; color: #143B85;" data-i18n="backBtn">← 上一步</button>
+          <button type="button" id="toStep4Btn" class="px-8 py-4 rounded-2xl text-lg font-black text-white shadow-lg transition hover:opacity-95" style="background: #143B85;" data-i18n="nextBtn">下一步 →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 4: Upload Data / Mock -->
+    <section id="step4" class="step-panel">
+      <div class="bg-white rounded-3xl p-6 md:p-10 shadow-xl border border-[#B8C9E6]">
+        <div class="mb-6">
+          <span class="inline-block text-xs font-extrabold px-3 py-1 rounded-full mb-2" style="background: #E86B8A; color: #FFFFFF;">STEP 4</span>
+          <h2 class="text-2xl md:text-3xl font-black" style="color: #143B85;" data-i18n="step4Heading">匯入你的 Strava 訓練紀錄</h2>
+          <p class="text-sm mt-1" style="color: #2B2E34;" data-i18n="step4Sub">資料僅在瀏覽器本地運算，不會上傳至任何伺服器。</p>
+        </div>
+
+        <label id="dropZone" class="block rounded-3xl p-8 text-center cursor-pointer border-2 border-dashed transition mb-5" style="border-color: #1557B0; background: #E6EBF2;">
+          <input id="fileInput" type="file" accept=".csv,.json" class="hidden" />
+          <div class="text-lg font-black" style="color: #143B85;" data-i18n="dropTitle">點擊或拖曳上傳 Strava CSV / JSON</div>
+          <div class="text-xs mt-1" style="color: #2B2E34;" data-i18n="dropSub">支援欄位：distance, moving_time, average_heartrate</div>
+          <div id="uploadStatus" class="inline-block mt-3 text-xs font-bold px-3 py-1 rounded-full" style="background: #0B2863; color: #B8C9E6;">MOCK DATA READY (6 runs)</div>
+        </label>
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <button type="button" class="prev-btn px-6 py-3.5 rounded-2xl text-base font-bold border-2" style="border-color: #143B85; color: #143B85;" data-i18n="backBtn">← 上一步</button>
+          <div class="flex flex-wrap gap-3">
+            <button type="button" id="useMockAndGo" class="px-6 py-4 rounded-2xl text-base font-extrabold border-2 transition" style="border-color: #189E4A; color: #189E4A; background: #FFFFFF;" data-i18n="mockGoBtn">先用假資料產出</button>
+            <button type="button" id="generateResultBtn" class="px-8 py-4 rounded-2xl text-lg font-black text-white shadow-lg transition hover:opacity-95" style="background: #189E4A;" data-i18n="generateBtn">產出配速與補給計畫 →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 5: Results -->
+    <section id="step5" class="step-panel space-y-5">
+      <!-- Top Action Bar -->
+      <div class="bg-motive-layer rounded-3xl p-5 md:p-6 text-white flex flex-wrap items-center justify-between gap-4 print-card">
+        <div>
+          <div class="text-xs font-mono tracking-wider" style="color: #B8C9E6;" id="resultSummaryLine">HALF • 2:00 HR • MEDIUM FUEL</div>
+          <h2 class="text-2xl md:text-3xl font-black mt-1" style="color: #FFFFFF;" data-i18n="resultTitle">你的專屬配速與補給計畫</h2>
+        </div>
+        <div class="flex flex-wrap gap-2 no-print">
+          <button type="button" id="restartBtn" class="px-4 py-2.5 rounded-xl text-sm font-bold border-2" style="border-color: #B8C9E6; color: #B8C9E6;" data-i18n="restartBtn">重新設定</button>
+          <button type="button" id="exportCsvBtn" class="px-4 py-2.5 rounded-xl text-sm font-bold text-white" style="background: #1557B0;" data-i18n="exportCsv">匯出 CSV</button>
+          <button type="button" id="exportBandBtn" class="px-4 py-2.5 rounded-xl text-sm font-bold text-white" style="background: #E86B8A;" data-i18n="exportBand">匯出手環小抄</button>
+          <button type="button" onclick="window.print()" class="px-4 py-2.5 rounded-xl text-sm font-bold text-white" style="background: #189E4A;" data-i18n="printBtn">列印計畫</button>
+        </div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 print-break">
+        <div class="bg-white rounded-2xl p-4 border-2 border-[#B8C9E6] print-card">
+          <div class="text-xs font-bold" style="color: #2B2E34;" data-i18n="kpiPace">平均目標配速</div>
+          <div id="kpiAvgPace" class="text-2xl font-black font-mono mt-1" style="color: #143B85;">05:41 /km</div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border-2 border-[#B8C9E6] print-card">
+          <div class="text-xs font-bold" style="color: #2B2E34;" data-i18n="kpiGels">預估能量膠</div>
+          <div id="kpiGels" class="text-2xl font-black font-mono mt-1" style="color: #E86B8A;">4 Gels</div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border-2 border-[#B8C9E6] print-card">
+          <div class="text-xs font-bold" style="color: #2B2E34;" data-i18n="kpiWater">預估補水量</div>
+          <div id="kpiWater" class="text-2xl font-black font-mono mt-1" style="color: #1557B0;">800 ml</div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border-2 border-[#B8C9E6] print-card">
+          <div class="text-xs font-bold" style="color: #2B2E34;" data-i18n="kpiDrift">歷史掉速修正</div>
+          <div id="kpiDrift" class="text-2xl font-black font-mono mt-1" style="color: #5B3782;">+4.0%</div>
+        </div>
+      </div>
+
+      <!-- Chart + Fuel Checklist -->
+      <div class="grid lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 bg-white rounded-3xl p-5 border-2 border-[#B8C9E6] print-card print-break">
+          <h3 class="text-base font-black mb-3" style="color: #143B85;" data-i18n="chartTitle">分段配速曲線 (min/km)</h3>
+          <div class="h-64">
+            <canvas id="paceChart"></canvas>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-white rounded-3xl p-5 border-2 border-[#B8C9E6] print-card print-break">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-base font-black" style="color: #143B85;" data-i18n="checklistTitle">補給鬧鐘 / 提醒清單</h3>
+            <span id="checklistProgress" class="text-xs font-mono font-bold px-2 py-0.5 rounded-full" style="background: #5B3782; color: #FFFFFF;">0 / 0</span>
+          </div>
+          <div id="checklistContainer" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+          <div class="mt-3 pt-3 border-t border-[#E6EBF2] flex items-center justify-between no-print">
+            <button id="toggleAlarmBtn" class="px-4 py-2 rounded-xl text-xs font-bold text-white" style="background: #5B3782;" data-i18n="alarmBtn">啟用模擬補給倒數</button>
+            <span id="nextCountdown" class="font-mono font-bold text-sm" style="color: #189E4A;">--:--</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Splits Table -->
+      <div class="bg-white rounded-3xl p-5 border-2 border-[#B8C9E6] print-card print-break">
+        <h3 class="text-base font-black mb-3" style="color: #143B85;" data-i18n="splitsTitle">分段配速表 (Split Times)</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="text-xs uppercase border-b-2" style="color: #143B85; border-color: #143B85;">
+              <tr>
+                <th class="py-2.5 px-3" data-i18n="colKm">分段</th>
+                <th class="py-2.5 px-3" data-i18n="colPace">建議配速</th>
+                <th class="py-2.5 px-3" data-i18n="colElapsed">累積時間</th>
+                <th class="py-2.5 px-3" data-i18n="colFuel">補給提醒</th>
+              </tr>
+            </thead>
+            <tbody id="splitsBody" class="divide-y divide-[#E6EBF2]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const I18N = {
+      zh: {
+        tagline: "AI 跑步配速與補給策略教練",
+        step1Title: "選擇比賽距離",
+        step2Title: "選擇目標完賽時間",
+        step3Title: "選擇補給間隔與策略",
+        step4Title: "匯入訓練資料",
+        step5Title: "專屬配速與補給結果",
+        step1Heading: "這場比賽你要跑多遠？",
+        step1Sub: "選好距離後，會自動跳到目標完賽時間頁面。",
+        halfName: "半程馬拉松",
+        fullName: "全程馬拉松",
+        step2Heading: "選擇目標完賽時間（小時）",
+        step3Heading: "選擇補給間隔與配速策略",
+        step3Sub: "決定這場比賽你想多久補一次能量膠與水分。",
+        fuelLowTitle: "少", fuelLowSub: "每 7 km / ~45 分",
+        fuelMedTitle: "中", fuelMedSub: "每 5 km / ~35 分",
+        fuelHighTitle: "多", fuelHighSub: "每 3.5 km / ~25 分",
+        stratNegTitle: "穩健負分割", stratNegSub: "前半保守不爆掉，後半穩定推進",
+        stratEvenTitle: "等速巡航", stratEvenSub: "每公里維持固定均速",
+        backBtn: "← 上一步",
+        nextBtn: "下一步 →",
+        step4Heading: "匯入你的 Strava 訓練紀錄",
+        step4Sub: "資料僅在瀏覽器本地運算，不會上傳至任何伺服器。",
+        dropTitle: "點擊或拖曳上傳 Strava CSV / JSON",
+        dropSub: "支援欄位：distance, moving_time, average_heartrate",
+        mockGoBtn: "先用假資料產出",
+        generateBtn: "產出配速與補給計畫 →",
+        resultTitle: "你的專屬配速與補給計畫",
+        restartBtn: "重新設定",
+        exportCsv: "匯出 CSV",
+        exportBand: "匯出手環小抄",
+        printBtn: "列印計畫",
+        kpiPace: "平均目標配速",
+        kpiGels: "預估能量膠",
+        kpiWater: "預估補水量",
+        kpiDrift: "歷史掉速修正",
+        chartTitle: "分段配速曲線 (min/km)",
+        checklistTitle: "補給鬧鐘 / 提醒清單",
+        alarmBtn: "啟用模擬補給倒數",
+        alarmOn: "停止模擬倒數",
+        splitsTitle: "分段配速表 (Split Times)",
+        colKm: "分段", colPace: "建議配速", colElapsed: "累積時間", colFuel: "補給提醒",
+        gelWater: "能量膠 + 水 200ml",
+        waterOnly: "電解質水 150ml"
+      },
+      en: {
+        tagline: "AI Running Pace & Fueling Strategist",
+        step1Title: "Choose Distance",
+        step2Title: "Target Finish Time",
+        step3Title: "Fueling & Strategy",
+        step4Title: "Import Run Data",
+        step5Title: "Your Race Plan",
+        step1Heading: "How far are you racing?",
+        step1Sub: "Selecting a distance takes you straight to target finish times.",
+        halfName: "Half Marathon",
+        fullName: "Full Marathon",
+        step2Heading: "Pick your target finish time (hours)",
+        step3Heading: "Fueling frequency & pacing strategy",
+        step3Sub: "Choose how often you want gel and hydration reminders.",
+        fuelLowTitle: "Low", fuelLowSub: "Every 7 km / ~45 min",
+        fuelMedTitle: "Medium", fuelMedSub: "Every 5 km / ~35 min",
+        fuelHighTitle: "High", fuelHighSub: "Every 3.5 km / ~25 min",
+        stratNegTitle: "Negative Split", stratNegSub: "Steady start, stronger finish",
+        stratEvenTitle: "Even Cruise", stratEvenSub: "Consistent pace throughout",
+        backBtn: "← Back",
+        nextBtn: "Next →",
+        step4Heading: "Import your Strava run logs",
+        step4Sub: "Processed 100% locally in your browser. Nothing is uploaded.",
+        dropTitle: "Click or drop Strava CSV / JSON",
+        dropSub: "Columns: distance, moving_time, average_heartrate",
+        mockGoBtn: "Use Mock Data",
+        generateBtn: "Generate Plan →",
+        resultTitle: "Your Custom Pacing & Fueling Plan",
+        restartBtn: "Start Over",
+        exportCsv: "Export CSV",
+        exportBand: "Wristband TXT",
+        printBtn: "Print Plan",
+        kpiPace: "Avg Target Pace",
+        kpiGels: "Est. Gels",
+        kpiWater: "Est. Fluids",
+        kpiDrift: "Drift Factor",
+        chartTitle: "Split Pace Curve (min/km)",
+        checklistTitle: "Fueling Alarm & Checklist",
+        alarmBtn: "Start Mock Timer",
+        alarmOn: "Stop Mock Timer",
+        splitsTitle: "Split Times Table",
+        colKm: "Split", colPace: "Pace", colElapsed: "Elapsed", colFuel: "Fuel Cue",
+        gelWater: "Gel + Water 200ml",
+        waterOnly: "Electrolytes 150ml"
+      }
+    };
+
+    const TIME_OPTIONS = {
+      half: [
+        { label: "2:30", hours: 2.5 },
+        { label: "2:00", hours: 2.0 },
+        { label: "1:45", hours: 1.75 },
+        { label: "1:30", hours: 1.5 }
+      ],
+      full: [
+        { label: "5:00", hours: 5.0 },
+        { label: "4:30", hours: 4.5 },
+        { label: "4:00", hours: 4.0 },
+        { label: "3:30", hours: 3.5 }
+      ]
+    };
+
+    const FUEL_CFG = {
+      low:    { km: 7.0, waterMl: 150, gelEvery: 2 },
+      medium: { km: 5.0, waterMl: 200, gelEvery: 1 },
+      high:   { km: 3.5, waterMl: 220, gelEvery: 1 }
+    };
+
+    const MOCK_RUNS = [
+      { distance: 12000, moving_time: 4180, average_heartrate: 152 },
+      { distance: 16000, moving_time: 5690, average_heartrate: 156 },
+      { distance: 21097, moving_time: 7620, average_heartrate: 161 },
+      { distance: 10000, moving_time: 3390, average_heartrate: 158 },
+      { distance: 25000, moving_time: 9350, average_heartrate: 163 },
+      { distance: 8000,  moving_time: 2640, average_heartrate: 154 }
+    ];
+
+    const state = {
+      lang: "zh",
+      step: 1,
+      distance: "half",
+      targetHours: 2.0,
+      targetLabel: "2:00",
+      fuelLevel: "medium",
+      strategy: "negative",
+      isMock: true,
+      runs: [...MOCK_RUNS],
+      splits: []
+    };
+
+    let chartInstance = null;
+    let alarmTimer = null;
+    let countdownSec = 180;
+    const el = (id) => document.getElementById(id);
+
+    function applyI18n() {
+      const d = I18N[state.lang];
+      document.querySelectorAll("[data-i18n]").forEach((node) => {
+        const k = node.getAttribute("data-i18n");
+        if (d[k]) node.textContent = d[k];
+      });
+      el("toggleAlarmBtn").textContent = alarmTimer ? d.alarmOn : d.alarmBtn;
+      updateStepHeader();
+    }
+
+    function updateStepHeader() {
+      const d = I18N[state.lang];
+      el("stepCounter").textContent = `STEP ${state.step} / 5`;
+      el("stepNameLabel").textContent = d[`step${state.step}Title`];
+      el("progressBar").style.width = `${state.step * 20}%`;
+      const distName = state.distance === "half" ? d.halfName : d.fullName;
+      const distKm = state.distance === "half" ? "21.0975 km" : "42.195 km";
+      el("step2DistHint").textContent = `${state.lang === "zh" ? "已選：" : "Selected: "}${distName} (${distKm})`;
+    }
+
+    function goToStep(stepNum) {
+      state.step = stepNum;
+      document.querySelectorAll(".step-panel").forEach((p, idx) => {
+        p.classList.toggle("active", idx + 1 === stepNum);
+      });
+      updateStepHeader();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function renderTimeButtons() {
+      const grid = el("timeButtonsGrid");
+      const opts = TIME_OPTIONS[state.distance];
+      grid.innerHTML = opts.map((o) => `
+        <button type="button" data-hours="${o.hours}" data-label="${o.label}"
+          class="time-btn choice-btn rounded-3xl p-7 text-center min-h-[130px] flex flex-col items-center justify-center ${state.targetLabel === o.label ? "active" : ""}">
+          <div class="text-4xl font-black font-mono">${o.label}</div>
+          <div class="sub-text text-xs font-bold mt-2 opacity-80">HOURS</div>
+        </button>
+      `).join("");
+
+      grid.querySelectorAll(".time-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.targetHours = parseFloat(btn.dataset.hours);
+          state.targetLabel = btn.dataset.label;
+          goToStep(3);
+        });
+      });
+    }
+
+    function computeDrift(runs) {
+      if (!runs || runs.length < 2) return 1.04;
+      const sorted = [...runs].sort((a, b) => a.distance - b.distance);
+      const sp = (sorted[0].moving_time / 60) / (sorted[0].distance / 1000);
+      const lp = (sorted[sorted.length - 1].moving_time / 60) / (sorted[sorted.length - 1].distance / 1000);
+      return Math.min(1.18, Math.max(0.98, Number((lp / Math.max(sp, 1)).toFixed(2))));
+    }
+
+    function fmtPace(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.round(sec % 60);
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")} /km`;
+    }
+
+    function fmtTime(totalSec) {
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = Math.round(totalSec % 60);
+      return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    }
+
+    function generatePlan() {
+      const d = I18N[state.lang];
+      const totalKm = state.distance === "half" ? 21.0975 : 42.195;
+      const totalSec = state.targetHours * 3600;
+      const basePace = totalSec / totalKm;
+      const drift = computeDrift(state.runs);
+      const fullSplits = Math.ceil(totalKm);
+      const cfg = FUEL_CFG[state.fuelLevel];
+
+      const weights = [];
+      for (let i = 1; i <= fullSplits; i++) {
+        const segKm = i <= Math.floor(totalKm) ? 1 : (totalKm - Math.floor(totalKm));
+        let factor = 1.0;
+        if (state.strategy === "negative") {
+          const p = i / fullSplits;
+          factor = 1.03 - 0.06 * p + (drift - 1.04) * 0.15 * (p - 0.5);
+        }
+        weights.push({ i, segKm, factor });
+      }
+      const scale = totalSec / weights.reduce((a, w) => a + w.factor * w.segKm, 0);
+
+      let elapsed = 0, gels = 0, water = 0, stops = 0;
+      const checklists = [];
+      state.splits = [];
+
+      weights.forEach((w) => {
+        const paceSec = basePace * w.factor * (scale / basePace);
+        elapsed += paceSec * w.segKm;
+        let cue = "-";
+        if (Math.floor(w.i / cfg.km) > Math.floor((w.i - 1) / cfg.km) && w.i < fullSplits) {
+          stops++;
+          water += cfg.waterMl;
+          if (stops % cfg.gelEvery === 0) {
+            gels++;
+            cue = d.gelWater;
+          } else {
+            cue = d.waterOnly;
+          }
+          checklists.push({ km: w.i, time: fmtTime(elapsed), cue });
+        }
+        state.splits.push({
+          split: w.i === fullSplits ? `${totalKm.toFixed(2)} km` : `${w.i} km`,
+          pace: fmtPace(paceSec),
+          paceSec,
+          elapsed: fmtTime(elapsed),
+          cue
+        });
+      });
+
+      el("resultSummaryLine").textContent = `${state.distance.toUpperCase()} • ${state.targetLabel} HR • ${state.fuelLevel.toUpperCase()} FUEL • ${state.isMock ? "MOCK" : "UPLOADED"}`;
+      el("kpiAvgPace").textContent = fmtPace(basePace);
+      el("kpiGels").textContent = `${gels} Gels`;
+      el("kpiWater").textContent = `${water.toLocaleString()} ml`;
+      el("kpiDrift").textContent = `${drift >= 1 ? "+" : ""}${((drift - 1) * 100).toFixed(1)}%`;
+
+      el("splitsBody").innerHTML = state.splits.map((r) => `
+        <tr class="hover:bg-[#E6EBF2]/60">
+          <td class="py-2.5 px-3 font-mono font-bold" style="color: #143B85;">${r.split}</td>
+          <td class="py-2.5 px-3 font-mono font-bold" style="color: #189E4A;">${r.pace}</td>
+          <td class="py-2.5 px-3 font-mono" style="color: #2B2E34;">${r.elapsed}</td>
+          <td class="py-2.5 px-3 font-semibold" style="color: #E86B8A;">${r.cue}</td>
+        </tr>
+      `).join("");
+
+      const box = el("checklistContainer");
+      box.innerHTML = checklists.map((it) => `
+        <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-[#B8C9E6] cursor-pointer hover:border-[#189E4A]">
+          <div class="flex items-center gap-2.5">
+            <input type="checkbox" class="fuel-chk w-4 h-4 accent-[#189E4A]" />
+            <div>
+              <div class="text-xs font-bold" style="color: #143B85;">KM ${it.km} • ${it.cue}</div>
+              <div class="text-[11px] font-mono" style="color: #2B2E34;">@ ${it.time}</div>
+            </div>
+          </div>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full" style="background: #E6EBF2; color: #5B3782;">FUEL</span>
+        </label>
+      `).join("");
+
+      const updProg = () => {
+        const chks = [...document.querySelectorAll(".fuel-chk")];
+        el("checklistProgress").textContent = `${chks.filter((c) => c.checked).length} / ${chks.length}`;
+      };
+      document.querySelectorAll(".fuel-chk").forEach((c) => c.addEventListener("change", updProg));
+      updProg();
+
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(el("paceChart").getContext("2d"), {
+        type: "line",
+        data: {
+          labels: state.splits.map((s) => s.split),
+          datasets: [{
+            label: "min/km",
+            data: state.splits.map((s) => Number((s.paceSec / 60).toFixed(2))),
+            borderColor: "#189E4A",
+            backgroundColor: "rgba(24, 158, 74, 0.14)",
+            borderWidth: 2.5,
+            pointRadius: 2.5,
+            fill: true,
+            tension: 0.3
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: "#2B2E34", maxTicksLimit: 10 }, grid: { color: "#E6EBF2" } },
+            y: { reverse: true, ticks: { color: "#143B85" }, grid: { color: "#E6EBF2" } }
+          }
+        }
+      });
+
+      goToStep(5);
+    }
+
+    function parseFile(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const raw = e.target.result;
+          let parsed = [];
+          if (file.name.endsWith(".json")) {
+            const j = JSON.parse(raw);
+            const arr = Array.isArray(j) ? j : (j.activities || []);
+            parsed = arr.map((r) => ({
+              distance: Number(r.distance || r.Distance || 10000),
+              moving_time: Number(r.moving_time || r["Moving Time"] || 3600),
+              average_heartrate: Number(r.average_heartrate || 155)
+            }));
+          } else {
+            const lines = raw.trim().split(/\r?\n/);
+            const hdr = lines[0].split(",").map((h) => h.trim().toLowerCase().replace(/"/g, ""));
+            const dIdx = hdr.findIndex((h) => h.includes("distance"));
+            const tIdx = hdr.findIndex((h) => h.includes("moving_time") || h.includes("elapsed_time"));
+            for (let i = 1; i < lines.length; i++) {
+              const cols = lines[i].split(",").map((c) => c.replace(/"/g, "").trim());
+              const dist = parseFloat(cols[dIdx]);
+              const time = parseFloat(cols[tIdx]);
+              if (dist > 0 && time > 0) {
+                parsed.push({ distance: dist < 200 ? dist * 1000 : dist, moving_time: time, average_heartrate: 155 });
+              }
+            }
+          }
+          if (parsed.length) {
+            state.runs = parsed;
+            state.isMock = false;
+            el("uploadStatus").textContent = `UPLOADED: ${parsed.length} RUNS`;
+          }
+        } catch (err) {
+          alert("File parse error: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function download(name, text, mime) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([text], { type: mime }));
+      a.download = name;
+      a.click();
+    }
+
+    // Events
+    document.querySelectorAll(".dist-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.distance = btn.dataset.dist;
+        state.targetHours = TIME_OPTIONS[state.distance][1].hours;
+        state.targetLabel = TIME_OPTIONS[state.distance][1].label;
+        document.querySelectorAll(".dist-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderTimeButtons();
+        goToStep(2);
+      });
+    });
+
+    document.querySelectorAll(".fuel-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.fuelLevel = btn.dataset.fuel;
+        document.querySelectorAll(".fuel-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+      });
+    });
+
+    document.querySelectorAll(".strat-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.strategy = btn.dataset.strat;
+        document.querySelectorAll(".strat-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+      });
+    });
+
+    document.querySelectorAll(".prev-btn").forEach((btn) => {
+      btn.addEventListener("click", () => goToStep(Math.max(1, state.step - 1)));
+    });
+
+    el("toStep4Btn").addEventListener("click", () => goToStep(4));
+    el("useMockAndGo").addEventListener("click", () => {
+      state.runs = [...MOCK_RUNS];
+      state.isMock = true;
+      el("uploadStatus").textContent = "MOCK DATA READY (6 runs)";
+      generatePlan();
+    });
+    el("generateResultBtn").addEventListener("click", generatePlan);
+    el("restartBtn").addEventListener("click", () => goToStep(1));
+
+    el("fileInput").addEventListener("change", (e) => {
+      if (e.target.files[0]) parseFile(e.target.files[0]);
+    });
+
+    el("exportCsvBtn").addEventListener("click", () => {
+      const rows = ["Split,Pace,Elapsed,FuelCue", ...state.splits.map((r) => `"${r.split}","${r.pace}","${r.elapsed}","${r.cue}"`)];
+      download("flip_pace_splits.csv", rows.join("\n"), "text/csv;charset=utf-8;");
+    });
+
+    el("exportBandBtn").addEventListener("click", () => {
+      const lines = ["=== FLIP PACE WRISTBAND ===", ...state.splits.filter((r) => r.cue !== "-").map((r) => `${r.split} | ${r.elapsed} | ${r.pace} | ${r.cue}`)];
+      download("wristband.txt", lines.join("\n"), "text/plain;charset=utf-8;");
+    });
+
+    el("toggleAlarmBtn").addEventListener("click", () => {
+      if (alarmTimer) {
+        clearInterval(alarmTimer);
+        alarmTimer = null;
+        el("nextCountdown").textContent = "--:--";
+        applyI18n();
+        return;
+      }
+      countdownSec = 180;
+      alarmTimer = setInterval(() => {
+        countdownSec--;
+        if (countdownSec <= 0) {
+          countdownSec = 180;
+          alert(state.lang === "zh" ? "補給提醒！喝口水 / 準備能量膠！" : "Fueling Alert! Hydrate or take a gel!");
+        }
+        el("nextCountdown").textContent = `${String(Math.floor(countdownSec / 60)).padStart(2, "0")}:${String(countdownSec % 60).padStart(2, "0")}`;
+      }, 1000);
+      applyI18n();
+    });
+
+    el("langToggle").addEventListener("click", () => {
+      state.lang = state.lang === "zh" ? "en" : "zh";
+      applyI18n();
+      if (state.step === 5) generatePlan();
+    });
+
+    renderTimeButtons();
+    applyI18n();
+  </script>
+</body>
+</html>
